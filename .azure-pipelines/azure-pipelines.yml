@@ -58,6 +58,18 @@ stages:
             - name: Units
               test: 'devel/units/1'
 
+  - stage: Ansible_2_22
+    displayName: Sanity & Units 2.22
+    dependsOn: []
+    jobs:
+      - template: templates/matrix.yml
+        parameters:
+          targets:
+            - name: Sanity
+              test: '2.22/sanity/1'
+            - name: Units
+              test: '2.22/units/1'
+
   - stage: Ansible_2_21
     displayName: Sanity & Units 2.21
     dependsOn: []
@@ -128,18 +140,35 @@ stages:
         parameters:
           testFormat: devel/linux/{0}/1
           targets:
-            - name: Fedora 44
-              test: fedora44
+            - name: Fedora 45
+              test: fedora45
             - name: Ubuntu 24.04
               test: ubuntu2404
       - template: templates/matrix.yml
         parameters:
           testFormat: devel/linux/{0}/2
           targets:
-            - name: Virt install Fedora 44
-              test: fedora44
+            - name: Virt install Fedora 45
+              test: fedora45
             - name: Virt install Ubuntu 24.04
               test: ubuntu2404
+
+  - stage: Docker_2_22
+    displayName: Docker 2.22
+    dependsOn: []
+    jobs:
+      - template: templates/matrix.yml
+        parameters:
+          testFormat: 2.22/linux/{0}/1
+          targets:
+            - name: Fedora 44
+              test: fedora44
+      - template: templates/matrix.yml
+        parameters:
+          testFormat: 2.22/linux/{0}/2
+          targets:
+            - name: Virt install Fedora 44
+              test: fedora44
 
   - stage: Docker_2_21
     displayName: Docker 2.21
@@ -222,12 +251,14 @@ stages:
     condition: succeededOrFailed()
     dependsOn:
       - Ansible_devel
+      - Ansible_2_22
       - Ansible_2_21
       - Ansible_2_20
       - Ansible_2_19
       - Ansible_2_18
       - Ansible_2_17
       - Docker_devel
+      - Docker_2_22
       - Docker_2_21
       - Docker_2_20
       - Docker_2_19

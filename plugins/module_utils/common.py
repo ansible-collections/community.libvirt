@@ -211,7 +211,6 @@ class VirtModule():
             self.mod_status.msg = "hypervisor connection failure"
             self.mod_status.exception = exception
             self.ansible.fail_json(**self.mod_status.report)
-            return None
 
     @abc.abstractmethod
     def logic(self):
