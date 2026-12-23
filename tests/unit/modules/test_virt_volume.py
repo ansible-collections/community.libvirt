@@ -3,11 +3,16 @@
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
 
 import unittest
+from io import BytesIO
+from unittest import mock
 
+import pycdlib
+import yaml
 from lxml import etree
 
+from ansible_collections.community.libvirt.plugins.modules import virt_volume
 from ansible_collections.community.libvirt.plugins.modules.virt_volume import (
-    _get_volume_size)
+    LibvirtConnection, _get_volume_size)
 
 
 def _capacity_elem(text, unit=None):
@@ -96,6 +101,65 @@ class TestGetVolumeSize(unittest.TestCase):
         """Non-numeric capacity text must raise ValueError"""
         with self.assertRaises(ValueError):
             _get_volume_size(_capacity_elem('not-a-number', 'g'))
+
+
+class FakeLibvirtError(Exception):
+    """ Stands in for libvirt.libvirtError, raised when a volume is missing """
+
+    def get_error_code(self):
+        return 50
+
+
+class TestCreateCidataCdrom(unittest.TestCase):
+    """Test cases for LibvirtConnection.create_cidata_cdrom()"""
+
+    def _create(self, cloudinit_config):
+        """ Create the CD image and return the content of its files """
+        fake_libvirt = mock.MagicMock(
+            libvirtError=FakeLibvirtError, VIR_ERR_NO_STORAGE_VOL=50)
+        with mock.patch.object(virt_volume, 'libvirt', fake_libvirt, create=True):
+            connection = LibvirtConnection('test:///default', False, 'default')
+            connection.pool_ptr.storageVolLookupByName.side_effect = FakeLibvirtError
+            result = connection.create_cidata_cdrom('seed.iso', cloudinit_config)
+        self.assertTrue(result['changed'])
+
+        stream = connection.conn.newStream.return_value
+        iso = pycdlib.PyCdlib()
+        iso.open_fp(BytesIO(stream.send.call_args[0][0]))
+        files = {}
+        for child in iso.list_children(joliet_path='/'):
+            if child.is_file():
+                name = child.file_identifier().decode('utf-16_be')
+                content = BytesIO()
+                iso.get_file_from_iso_fp(content, joliet_path='/' + name)
+                files[name] = content.getvalue().decode('utf-8')
+        iso.close()
+        return files
+
+    def test_all_keys(self):
+        files = self._create({
+            'METADATA': {'local-hostname': 'vm1'},
+            'USERDATA': {'package_update': True},
+            'NETWORK_CONFIG': {'version': 2}})
+        self.assertEqual(files, {
+            'meta-data': 'local-hostname: vm1\n',
+            'user-data': '#cloud-config\npackage_update: true\n',
+            'network-config': 'version: 2\n'})
+
+    def test_without_userdata(self):
+        """The metadata must be kept, and user-data must be a valid empty config"""
+        files = self._create({
+            'METADATA': {'local-hostname': 'vm1'},
+            'NETWORK_CONFIG': {'version': 2}})
+        self.assertEqual(files['meta-data'], 'local-hostname: vm1\n')
+        self.assertEqual(files['network-config'], 'version: 2\n')
+        self.assertTrue(files['user-data'].startswith('#cloud-config\n'))
+        self.assertEqual(yaml.safe_load(files['user-data']), {})
+
+    def test_without_metadata(self):
+        files = self._create({'USERDATA': {'package_update': True}})
+        self.assertEqual(files['user-data'], '#cloud-config\npackage_update: true\n')
+        self.assertIsNone(yaml.safe_load(files['meta-data']))
 
 
 if __name__ == '__main__':
