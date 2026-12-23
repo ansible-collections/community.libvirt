@@ -1,0 +1,2 @@
+bugfixes:
+  - virt_volume - do not fail with an ``UnboundLocalError`` when ``cloudinit_config`` for the ``create_cidata_cdrom`` command has no ``USERDATA``. An empty cloud-config is written instead.

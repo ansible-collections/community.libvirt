@@ -323,7 +323,8 @@ class LibvirtConnection(object):
             if 'USERDATA' in cloudinit_config:
                 cidata_userdata = "#cloud-config\n".encode('utf-8') + yaml.safe_dump(cloudinit_config['USERDATA'], width=4096, encoding='utf-8')
             else:
-                cidata_metadata = "# Note: The user-data and meta-data must both be present for this to be considered a valid seed ISO.".encode('utf-8')
+                # The user-data must be present as well, so use an empty cloud-config
+                cidata_userdata = "#cloud-config\n{}\n".encode('utf-8')
 
             iso.add_fp(BytesIO(cidata_metadata), len(cidata_metadata), '/METADATA.;1', rr_name="meta-data", joliet_path='/meta-data')
             iso.add_fp(BytesIO(cidata_userdata), len(cidata_userdata), '/USERDATA.;1', rr_name="user-data", joliet_path='/user-data')
