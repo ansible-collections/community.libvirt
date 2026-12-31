@@ -34,6 +34,7 @@ VIRT_STATE_NAME_MAP = {
     4: 'shutdown',
     5: 'shutdown',
     6: 'crashed',
+    7: 'pmsuspended',
 }
 
 
@@ -97,6 +98,9 @@ class LibvirtConnection(object):
 
     def resume(self, vmid):
         return self.find_vm(vmid).resume()
+
+    def pmwakeup(self, vmid):
+        return self.find_vm(vmid).pMWakeup(0)
 
     def create(self, vmid):
         return self.find_vm(vmid).create()

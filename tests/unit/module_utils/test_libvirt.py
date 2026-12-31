@@ -145,6 +145,7 @@ class TestLibvirtConnectionLifecycleOperations(unittest.TestCase):
         self.mock_vm.shutdown.return_value = 0
         self.mock_vm.suspend.return_value = 0
         self.mock_vm.resume.return_value = 0
+        self.mock_vm.pMWakeup.return_value = 0
         self.mock_vm.create.return_value = 0
         self.mock_vm.destroy.return_value = 0
         self.mock_vm.undefineFlags.return_value = 0
@@ -206,6 +207,17 @@ class TestLibvirtConnectionLifecycleOperations(unittest.TestCase):
 
         self.assertEqual(result, 0)
         self.mock_vm.resume.assert_called_once()
+
+    @mock.patch('ansible_collections.community.libvirt.plugins.module_utils.libvirt.libvirt', create=True)
+    def test_pmwakeup(self, mock_libvirt):
+        """Test VM pmwakeup"""
+        mock_libvirt.open.return_value = self.mock_conn
+
+        conn = LibvirtConnection('qemu:///system', self.mock_module)
+        result = conn.pmwakeup('test-vm')
+
+        self.assertEqual(result, 0)
+        self.mock_vm.pMWakeup.assert_called_once_with(0)
 
     @mock.patch('ansible_collections.community.libvirt.plugins.module_utils.libvirt.libvirt', create=True)
     def test_create(self, mock_libvirt):
@@ -312,6 +324,28 @@ class TestLibvirtConnectionStatusAndInfo(unittest.TestCase):
         result = conn.get_status('test-vm')
 
         self.assertEqual(result, 'unknown')
+
+    @mock.patch('ansible_collections.community.libvirt.plugins.module_utils.libvirt.libvirt', create=True)
+    def test_get_status_pmsuspended(self, mock_libvirt):
+        """Test get_status with pmsuspended state"""
+        mock_libvirt.open.return_value = self.mock_conn
+        self.mock_vm.info.return_value = [7, 0, 0, 0, 0]  # State 7 = pmsuspended
+
+        conn = LibvirtConnection('qemu:///system', self.mock_module)
+        result = conn.get_status('test-vm')
+
+        self.assertEqual(result, 'pmsuspended')
+
+    @mock.patch('ansible_collections.community.libvirt.plugins.module_utils.libvirt.libvirt', create=True)
+    def test_get_status2_pmsuspended(self, mock_libvirt):
+        """Test get_status2 with pmsuspended state"""
+        mock_libvirt.open.return_value = self.mock_conn
+        self.mock_vm.info.return_value = [7, 0, 0, 0, 0]  # State 7 = pmsuspended
+
+        conn = LibvirtConnection('qemu:///system', self.mock_module)
+        result = conn.get_status2(self.mock_vm)
+
+        self.assertEqual(result, 'pmsuspended')
 
     @mock.patch('ansible_collections.community.libvirt.plugins.module_utils.libvirt.libvirt', create=True)
     def test_nodeinfo(self, mock_libvirt):
@@ -615,6 +649,7 @@ class TestLibvirtConnectionErrorHandling(unittest.TestCase):
             ('unpause', 'nonexistent-vm'),
             ('suspend', 'nonexistent-vm'),
             ('resume', 'nonexistent-vm'),
+            ('pmwakeup', 'nonexistent-vm'),
             ('create', 'nonexistent-vm'),
             ('destroy', 'nonexistent-vm'),
             ('get_status', 'nonexistent-vm'),
@@ -712,6 +747,7 @@ class TestLibvirtConnectionConstants(unittest.TestCase):
             4: 'shutdown',
             5: 'shutdown',
             6: 'crashed',
+            7: 'pmsuspended',
         }
 
         self.assertEqual(VIRT_STATE_NAME_MAP, expected_mappings)
