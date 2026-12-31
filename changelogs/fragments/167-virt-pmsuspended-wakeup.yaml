@@ -1,0 +1,3 @@
+---
+bugfixes:
+  - virt - recognize ``pmsuspended`` guest state and wake suspended guests via ``pMWakeup`` when ``state=running`` (https://github.com/ansible-collections/community.libvirt/issues/167).
