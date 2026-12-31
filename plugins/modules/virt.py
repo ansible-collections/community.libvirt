@@ -150,7 +150,7 @@ list_vms:
     ]
 # for status command
 status:
-    description: The status of the VM, among running, crashed, paused and shutdown.
+    description: The status of the VM, among running, crashed, paused, shutdown and pmsuspended.
     type: str
     sample: "success"
     returned: success
@@ -327,6 +327,13 @@ class Virt(object):
             return 0
         self.__get_conn()
         return self.conn.resume(vmid)
+
+    def pmwakeup(self, vmid):
+        """ Wake up a pmsuspended machine with the given vmid. """
+        if self.module.check_mode:
+            return 0
+        self.__get_conn()
+        return self.conn.pmwakeup(vmid)
 
     def create(self, vmid):
         """ Start the machine via the given vmid """
@@ -668,10 +675,14 @@ def core(module):
             module.fail_json(msg="state change requires a guest specified")
 
         if state == 'running':
-            if v.status(guest) == 'paused':
+            vm_status = v.status(guest)
+            if vm_status == 'paused':
                 res['changed'] = True
                 res['msg'] = v.unpause(guest)
-            elif v.status(guest) != 'running':
+            elif vm_status == 'pmsuspended':
+                res['changed'] = True
+                res['msg'] = v.pmwakeup(guest)
+            elif vm_status != 'running':
                 res['changed'] = True
                 res['msg'] = v.start(guest)
         elif state == 'shutdown':
