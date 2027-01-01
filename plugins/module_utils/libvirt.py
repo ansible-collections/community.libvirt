@@ -184,13 +184,19 @@ class LibvirtConnection(object):
         for interface in interfaces:
             interface_counter += 1
             interface_type = interface.get('type')
-            source = interface.find("source").get({
+            source_element = interface.find("source")
+            source_attribute = {
                 'bridge': 'bridge',
                 'direct': 'dev',
                 'network': 'network'
-            }.get(interface_type))
-            mac_address = interface.find("mac").get("address")
-            pci_bus = interface.find("address").get("bus")
+            }.get(interface_type)
+            source = None
+            if source_element is not None and source_attribute is not None:
+                source = source_element.get(source_attribute)
+            mac_element = interface.find("mac")
+            mac_address = mac_element.get("address") if mac_element is not None else None
+            address_element = interface.find("address")
+            pci_bus = address_element.get("bus") if address_element is not None else None
             interface_info = {
                 "type": interface_type_map.get(interface_type, interface_type),
                 "mac": mac_address,

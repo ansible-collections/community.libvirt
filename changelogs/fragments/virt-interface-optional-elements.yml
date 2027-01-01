@@ -1,0 +1,2 @@
+bugfixes:
+  - virt - avoid crashing when get_interfaces reads interfaces without optional source, MAC, or address elements.

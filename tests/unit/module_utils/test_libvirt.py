@@ -509,6 +509,30 @@ class TestLibvirtConnectionXMLOperations(unittest.TestCase):
 
         self.assertEqual(result, expected)
 
+    @mock.patch('ansible_collections.community.libvirt.plugins.module_utils.libvirt.libvirt', create=True)
+    def test_get_interfaces_with_optional_elements(self, mock_libvirt):
+        """Valid interfaces need not contain a source, MAC or PCI address."""
+        mock_libvirt.open.return_value = self.mock_conn
+        conn = LibvirtConnection('qemu:///system', self.mock_module)
+        cases = [
+            ("<interface type='user'><mac address='52:54:00:12:34:58'/>"
+             "<address type='pci' bus='0x02'/></interface>",
+             {'type': 'user', 'mac': '52:54:00:12:34:58', 'pci_bus': '0x02', 'source': None}),
+            ("<interface type='bridge'><source bridge='br0'/>"
+             "<mac address='52:54:00:12:34:57'/></interface>",
+             {'type': 'bridge', 'mac': '52:54:00:12:34:57', 'pci_bus': None, 'source': 'br0'}),
+            ("<interface type='hostdev'><source><address type='pci' bus='0x03'/></source>"
+             "<mac address='52:54:00:12:34:59'/></interface>",
+             {'type': 'hostdev', 'mac': '52:54:00:12:34:59', 'pci_bus': None, 'source': None}),
+            ("<interface type='user'/>",
+             {'type': 'user', 'mac': None, 'pci_bus': None, 'source': None}),
+        ]
+        for interface_xml, expected in cases:
+            with self.subTest(interface=interface_xml):
+                self.mock_vm.XMLDesc.return_value = '<domain><devices>%s</devices></domain>' % interface_xml
+                result = conn.get_interfaces('test-vm')
+                self.assertEqual(result, {'network_interfaces': {'interface_1': expected}})
+
     @mock.patch('ansible_collections.community.libvirt.plugins.module_utils.libvirt.etree', create=True)
     @mock.patch('ansible_collections.community.libvirt.plugins.module_utils.libvirt.libvirt', create=True)
     def test_delete_domain_volumes(self, mock_libvirt, mock_etree):
