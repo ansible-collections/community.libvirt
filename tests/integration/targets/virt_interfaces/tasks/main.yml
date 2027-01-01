@@ -43,3 +43,10 @@
       - "vminfo['network_interfaces']['interface_2']['mac'] == mac_address_2"
     fail_msg: "Mac address does not match or is missing. Expected: {{ mac_address_2 }}, Got: {{ vminfo['network_interfaces']['interface_2']['mac'] }}"
     success_msg: "Original variable from defaults: {{ mac_address_2 }} found in netowrking output"
+
+- name: Assert user-mode interface returned without a source
+  assert:
+    that:
+      - "vminfo['network_interfaces']['interface_3']['type'] == 'user'"
+      - "vminfo['network_interfaces']['interface_3']['mac'] == mac_address_3"
+      - "vminfo['network_interfaces']['interface_3']['source'] is none"
